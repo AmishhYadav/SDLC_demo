@@ -9,17 +9,16 @@ Demonstrate a complete, automated Agentic SDLC workflow to stakeholders, proving
 ## Requirements
 
 ### Validated
-(None yet — ship to validate)
+- [x] Provide a pluggable abstraction layer for AI models (Claude/OpenAI/Gemini) that initially uses mock responses to accelerate UI/flow development, then actual APIs (Validated in Phase 1)
+- [x] Phase 1: Implement AI code generation for selected stories and commit to GitHub (Validated in Phase 1)
+- [x] Phase 1: Implement human-in-the-loop review interface for AI outputs (Validated in Phase 1)
+- [x] Implement a dashboard to display workflow metrics (stories processed, code generated, vulnerabilities detected, designs generated, approval status, timestamps) (Validated in Phase 1)
 
 ### Active
 - [ ] Connect to Azure DevOps to read/select User Stories
 - [ ] Connect to real GitHub repository to store generated code and create feature branches
-- [ ] Provide a pluggable abstraction layer for AI models (Claude/OpenAI/Gemini) that initially uses mock responses to accelerate UI/flow development, then actual APIs
-- [ ] Phase 1: Implement AI code generation for selected stories and commit to GitHub
-- [ ] Phase 1: Implement human-in-the-loop review interface for AI outputs
 - [ ] Phase 2: Implement AI security review (vulnerability detection, code smells, remediation suggestions)
 - [ ] Phase 3: Implement AI design artifact generation (Low Level Design, OpenAPI specs, Mermaid diagrams)
-- [ ] Implement a dashboard to display workflow metrics (stories processed, code generated, vulnerabilities detected, designs generated, approval status, timestamps)
 
 ### Out of Scope
 - Production scale deployment — This is a pilot/POC designed for rapid implementation and stakeholder presentation, not enterprise-scale usage.
@@ -37,8 +36,8 @@ This project serves as a showcase of the 90-day AI Engineering roadmap. The arch
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | Use real ADO & GitHub connections | Enhances the realism and impact of the demo for stakeholders compared to mocking them. | — Pending |
-| AI Provider Abstraction Layer | Allows the team to rapidly build the flow using mocked data before wiring up actual LLM calls. | — Pending |
-| SQLite for Database | Minimizes operational overhead since this is a POC/demo. | — Pending |
+| AI Provider Abstraction Layer | Allows the team to rapidly build the flow using mocked data before wiring up actual LLM calls. | — Implemented (Phase 1) |
+| SQLite for Database | Minimizes operational overhead since this is a POC/demo. | — Implemented (Phase 1) |
 
 ## Evolution
 
