@@ -1,0 +1,9 @@
+.agent/
+node_modules/
+__pycache__/
+*.pyc
+*.db
+.env
+backend/.env
+dist/
+.vite/
