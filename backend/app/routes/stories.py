@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from typing import List
 
 from app.models.schemas import StoryOut
-from app.services.ado_client import get_active_stories
+from app.services.azure_service import get_active_stories
 
 router = APIRouter()
 
