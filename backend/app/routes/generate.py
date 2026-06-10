@@ -8,8 +8,10 @@ from app.models.schemas import (
     ApprovalRequest,
     ApprovalResponse,
     PipelineRun,
+    SecurityFinding,
 )
 from app.services.ai_generator import generate_code
+from app.services.security_reviewer import review_code
 from app.services.github_client import create_branch_and_pr
 from app.database import get_db
 
@@ -18,16 +20,27 @@ router = APIRouter()
 
 @router.post("/", response_model=GenerateResponse)
 async def generate(req: GenerateRequest):
-    """Generate implementation code for a user story."""
+    """Generate implementation code for a user story, then run security review."""
     result = await generate_code(req.story_title, req.story_description)
+
+    # Run security review synchronously
+    security_result = await review_code(result["code"], req.story_title)
+    findings_json = json.dumps(security_result["findings"])
 
     # Save to database
     async for db in get_db():
         cursor = await db.execute(
             """INSERT INTO pipeline_runs
-               (ado_story_id, ado_story_title, status, generated_code)
-               VALUES (?, ?, 'generated', ?)""",
-            (req.story_id, req.story_title, result["code"]),
+               (ado_story_id, ado_story_title, status, generated_code,
+                security_score, security_findings)
+               VALUES (?, ?, 'generated', ?, ?, ?)""",
+            (
+                req.story_id,
+                req.story_title,
+                result["code"],
+                security_result["score"],
+                findings_json,
+            ),
         )
         await db.commit()
         run_id = cursor.lastrowid
@@ -36,6 +49,10 @@ async def generate(req: GenerateRequest):
         run_id=run_id,
         generated_code=result["code"],
         file_path=result["file_path"],
+        security_score=security_result["score"],
+        security_findings=[
+            SecurityFinding(**f) for f in security_result["findings"]
+        ],
     )
 
 
