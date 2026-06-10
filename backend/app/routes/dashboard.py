@@ -21,11 +21,19 @@ async def get_metrics():
         )
         code_gen = (await cur.fetchone())["c"]
 
-        # Vulnerabilities (from security findings)
+        # Vulnerabilities (count total individual findings across all runs)
         cur = await db.execute(
-            "SELECT COUNT(*) as c FROM pipeline_runs WHERE security_findings IS NOT NULL"
+            "SELECT security_findings FROM pipeline_runs WHERE security_findings IS NOT NULL"
         )
-        vulns = (await cur.fetchone())["c"]
+        vuln_rows = await cur.fetchall()
+        vulns = 0
+        for row in vuln_rows:
+            try:
+                import json
+                findings = json.loads(row["security_findings"])
+                vulns += len(findings)
+            except (json.JSONDecodeError, TypeError):
+                pass
 
         # Designs generated
         cur = await db.execute(
