@@ -1,7 +1,7 @@
 """Pydantic models for API request/response schemas."""
 
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, List
 from datetime import datetime
 
 
@@ -20,10 +20,20 @@ class GenerateRequest(BaseModel):
     story_description: str
 
 
+class SecurityFinding(BaseModel):
+    severity: str  # "high" | "medium" | "low"
+    type: str  # "vulnerability" | "code_smell" | "performance"
+    message: str
+    line: Optional[int] = None
+    remediation: Optional[str] = None
+
+
 class GenerateResponse(BaseModel):
     run_id: int
     generated_code: str
     file_path: str
+    security_score: Optional[float] = None
+    security_findings: Optional[List[SecurityFinding]] = None
 
 
 class ApprovalRequest(BaseModel):
