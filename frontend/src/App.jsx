@@ -1,9 +1,12 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Zap, Code2, Shield, FileText, CheckCircle2,
   XCircle, Clock, GitPullRequest, ExternalLink,
-  BookOpen, ChevronRight, AlertTriangle, Info
+  BookOpen, ChevronRight, AlertTriangle, Info, Palette
 } from 'lucide-react'
+import mermaid from 'mermaid'
+
+mermaid.initialize({ startOnLoad: false, theme: 'default' })
 import './index.css'
 
 const API_BASE = '/api'
@@ -21,6 +24,9 @@ export default function App() {
   const [loadingAction, setLoadingAction] = useState('')
   const [securityScore, setSecurityScore] = useState(null)
   const [securityFindings, setSecurityFindings] = useState([])
+  const [designArtifacts, setDesignArtifacts] = useState(null)
+  const [generatingArtifacts, setGeneratingArtifacts] = useState(false)
+  const [activeTab, setActiveTab] = useState('code')
 
   const fetchStories = useCallback(async () => {
     const res = await fetch(`${API_BASE}/stories/`)
@@ -54,6 +60,8 @@ export default function App() {
     setApprovalResult(null)
     setSecurityScore(null)
     setSecurityFindings([])
+    setDesignArtifacts(null)
+    setActiveTab('code')
 
     try {
       const res = await fetch(`${API_BASE}/generate/`, {
@@ -99,6 +107,28 @@ export default function App() {
       console.error('Approval failed:', err)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleGenerateArtifacts = async () => {
+    if (!runId) return
+    setGeneratingArtifacts(true)
+    setLoadingAction('Generating design artifacts...')
+    try {
+      const res = await fetch(`${API_BASE}/generate/artifacts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: runId }),
+      })
+      const data = await res.json()
+      setDesignArtifacts(data.artifacts)
+      setActiveTab('design')
+      fetchMetrics()
+      fetchRuns()
+    } catch (err) {
+      console.error('Artifact generation failed:', err)
+    } finally {
+      setGeneratingArtifacts(false)
     }
   }
 
@@ -218,11 +248,21 @@ export default function App() {
               <button
                 className="btn btn--primary"
                 onClick={handleGenerate}
-                disabled={loading}
+                disabled={loading || generatingArtifacts}
               >
                 <Zap size={16} />
                 Generate Code
               </button>
+              {generatedCode && !designArtifacts && !approvalResult && (
+                <button
+                  className="btn btn--ghost"
+                  onClick={handleGenerateArtifacts}
+                  disabled={loading || generatingArtifacts}
+                >
+                  <Palette size={16} />
+                  Generate Design
+                </button>
+              )}
               {generatedCode && !approvalResult && (
                 <>
                   {securityFindings.some(f => f.severity === 'high') && (
@@ -234,7 +274,7 @@ export default function App() {
                   <button
                     className="btn btn--success"
                     onClick={() => handleApproval('approve')}
-                    disabled={loading}
+                    disabled={loading || generatingArtifacts}
                   >
                     <GitPullRequest size={16} />
                     Approve &amp; Create Draft PR
@@ -242,7 +282,7 @@ export default function App() {
                   <button
                     className="btn btn--danger"
                     onClick={() => handleApproval('reject')}
-                    disabled={loading}
+                    disabled={loading || generatingArtifacts}
                   >
                     <XCircle size={16} />
                     Reject Code
@@ -259,18 +299,51 @@ export default function App() {
               </div>
             )}
 
-            {/* Generated Code Viewer */}
-            {generatedCode && !loading && (
-              <div className="code-viewer">
-                <div className="code-viewer__label">Generated Code</div>
-                <div className="code-viewer__file-path">{filePath}</div>
-                <pre className="code-viewer__content">{generatedCode}</pre>
-              </div>
-            )}
+            {/* Tabbed Viewer */}
+            {generatedCode && !loading && !generatingArtifacts && (
+              <div className="tabs-container">
+                <div className="tabs-header">
+                  <button 
+                    className={`tab-btn ${activeTab === 'code' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('code')}
+                  >
+                    <Code2 size={14} /> Implementation
+                  </button>
+                  {securityFindings.length > 0 && (
+                    <button 
+                      className={`tab-btn ${activeTab === 'security' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('security')}
+                    >
+                      <Shield size={14} /> Security Review
+                    </button>
+                  )}
+                  {designArtifacts && (
+                    <button 
+                      className={`tab-btn ${activeTab === 'design' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('design')}
+                    >
+                      <Palette size={14} /> Design Artifacts
+                    </button>
+                  )}
+                </div>
 
-            {/* Security Review Panel */}
-            {generatedCode && !loading && securityFindings.length > 0 && (
-              <SecurityPanel score={securityScore} findings={securityFindings} />
+                <div className="tab-content">
+                  {activeTab === 'code' && (
+                    <div className="code-viewer">
+                      <div className="code-viewer__file-path">{filePath}</div>
+                      <pre className="code-viewer__content">{generatedCode}</pre>
+                    </div>
+                  )}
+
+                  {activeTab === 'security' && securityFindings.length > 0 && (
+                    <SecurityPanel score={securityScore} findings={securityFindings} />
+                  )}
+
+                  {activeTab === 'design' && designArtifacts && (
+                    <DesignPanel artifacts={designArtifacts} />
+                  )}
+                </div>
+              </div>
             )}
 
             {/* Approval Result */}
@@ -361,6 +434,28 @@ export default function App() {
 }
 
 function MetricCard({ icon, iconColor, value, label }) {
+  const handleGenerateArtifacts = async () => {
+    if (!runId) return
+    setGeneratingArtifacts(true)
+    setLoadingAction('Generating design artifacts...')
+    try {
+      const res = await fetch(`${API_BASE}/generate/artifacts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: runId }),
+      })
+      const data = await res.json()
+      setDesignArtifacts(data.artifacts)
+      setActiveTab('design')
+      fetchMetrics()
+      fetchRuns()
+    } catch (err) {
+      console.error('Artifact generation failed:', err)
+    } finally {
+      setGeneratingArtifacts(false)
+    }
+  }
+
   return (
     <div className="metric-card">
       <div className={`metric-card__icon metric-card__icon--${iconColor}`}>
@@ -382,6 +477,28 @@ function SecurityPanel({ score, findings }) {
   const highCount = findings.filter(f => f.severity === 'high').length
   const mediumCount = findings.filter(f => f.severity === 'medium').length
   const lowCount = findings.filter(f => f.severity === 'low').length
+
+  const handleGenerateArtifacts = async () => {
+    if (!runId) return
+    setGeneratingArtifacts(true)
+    setLoadingAction('Generating design artifacts...')
+    try {
+      const res = await fetch(`${API_BASE}/generate/artifacts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: runId }),
+      })
+      const data = await res.json()
+      setDesignArtifacts(data.artifacts)
+      setActiveTab('design')
+      fetchMetrics()
+      fetchRuns()
+    } catch (err) {
+      console.error('Artifact generation failed:', err)
+    } finally {
+      setGeneratingArtifacts(false)
+    }
+  }
 
   return (
     <div className="security-panel">
@@ -406,7 +523,29 @@ function SecurityPanel({ score, findings }) {
         {findings.map((finding, i) => {
           const config = SEVERITY_CONFIG[finding.severity] || SEVERITY_CONFIG.low
           const Icon = config.icon
-          return (
+          const handleGenerateArtifacts = async () => {
+    if (!runId) return
+    setGeneratingArtifacts(true)
+    setLoadingAction('Generating design artifacts...')
+    try {
+      const res = await fetch(`${API_BASE}/generate/artifacts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: runId }),
+      })
+      const data = await res.json()
+      setDesignArtifacts(data.artifacts)
+      setActiveTab('design')
+      fetchMetrics()
+      fetchRuns()
+    } catch (err) {
+      console.error('Artifact generation failed:', err)
+    } finally {
+      setGeneratingArtifacts(false)
+    }
+  }
+
+  return (
             <div
               key={i}
               className="security-finding"
@@ -428,6 +567,40 @@ function SecurityPanel({ score, findings }) {
             </div>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+function DesignPanel({ artifacts }) {
+  const mermaidRef = useRef(null)
+
+  useEffect(() => {
+    if (artifacts?.mermaid && mermaidRef.current) {
+      mermaidRef.current.innerHTML = ''
+      mermaid.render('mermaid-svg', artifacts.mermaid).then((result) => {
+        mermaidRef.current.innerHTML = result.svg
+      }).catch((e) => {
+        mermaidRef.current.innerHTML = `<div class="error-text">Failed to render diagram: ${e.message}</div>`
+      })
+    }
+  }, [artifacts?.mermaid])
+
+  return (
+    <div className="design-panel">
+      <div className="design-section">
+        <h3 className="design-section__title">Architecture Flow (Mermaid)</h3>
+        <div className="mermaid-container" ref={mermaidRef}></div>
+      </div>
+      
+      <div className="design-section">
+        <h3 className="design-section__title">Low Level Design</h3>
+        <pre className="design-section__content">{artifacts.lld}</pre>
+      </div>
+
+      <div className="design-section">
+        <h3 className="design-section__title">OpenAPI Specification</h3>
+        <pre className="design-section__content">{artifacts.openapi}</pre>
       </div>
     </div>
   )

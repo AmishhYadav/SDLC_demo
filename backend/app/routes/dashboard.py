@@ -37,7 +37,7 @@ async def get_metrics():
 
         # Designs generated
         cur = await db.execute(
-            "SELECT COUNT(*) as c FROM pipeline_runs WHERE design_artifacts IS NOT NULL"
+            "SELECT COUNT(*) as c FROM pipeline_runs WHERE design_artifacts IS NOT NULL AND design_artifacts != ''"
         )
         designs = (await cur.fetchone())["c"]
 

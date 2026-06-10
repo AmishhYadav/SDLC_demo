@@ -7,11 +7,15 @@ from app.models.schemas import (
     GenerateResponse,
     ApprovalRequest,
     ApprovalResponse,
+    ArtifactsRequest,
+    ArtifactsResponse,
+    DesignArtifacts,
     PipelineRun,
     SecurityFinding,
 )
 from app.services.ai_generator import generate_code
 from app.services.security_reviewer import review_code
+from app.services.artifact_generator import generate_artifacts
 from app.services.github_client import create_branch_and_pr
 from app.database import get_db
 
@@ -100,6 +104,41 @@ async def approve(req: ApprovalRequest):
             )
             await db.commit()
             return ApprovalResponse(run_id=req.run_id, status="rejected")
+
+
+@router.post("/artifacts", response_model=ArtifactsResponse)
+async def generate_design_artifacts(req: ArtifactsRequest):
+    """Generate design artifacts (LLD, OpenAPI, Mermaid) for a pipeline run."""
+    async for db in get_db():
+        row = await db.execute(
+            "SELECT * FROM pipeline_runs WHERE id = ?", (req.run_id,)
+        )
+        run = await row.fetchone()
+
+        if not run:
+            raise HTTPException(status_code=404, detail="Pipeline run not found")
+
+        if not run["generated_code"]:
+            raise HTTPException(status_code=400, detail="No generated code to analyze")
+
+        artifacts = await generate_artifacts(
+            story_title=run["ado_story_title"],
+            code=run["generated_code"],
+        )
+
+        artifacts_json = json.dumps(artifacts)
+        await db.execute(
+            """UPDATE pipeline_runs
+               SET design_artifacts = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE id = ?""",
+            (artifacts_json, req.run_id),
+        )
+        await db.commit()
+
+        return ArtifactsResponse(
+            run_id=req.run_id,
+            artifacts=DesignArtifacts(**artifacts),
+        )
 
 
 @router.get("/runs", response_model=list[PipelineRun])

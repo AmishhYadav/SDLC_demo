@@ -1,5 +1,6 @@
 """GitHub service client — creates branches, commits code, opens Draft PRs."""
 
+# pyrefly: ignore [missing-import]
 from github import Github, GithubException
 from typing import Optional, Dict, Any
 

@@ -1,5 +1,6 @@
 """Azure DevOps service client — fetches active sprint stories via WIQL."""
 
+# pyrefly: ignore [missing-import]
 import httpx
 import base64
 from typing import List, Dict, Any

@@ -28,6 +28,21 @@ class SecurityFinding(BaseModel):
     remediation: Optional[str] = None
 
 
+class DesignArtifacts(BaseModel):
+    lld: str  # Low Level Design (Markdown)
+    openapi: str  # OpenAPI spec (YAML)
+    mermaid: str  # Mermaid diagram code
+
+
+class ArtifactsRequest(BaseModel):
+    run_id: int
+
+
+class ArtifactsResponse(BaseModel):
+    run_id: int
+    artifacts: DesignArtifacts
+
+
 class GenerateResponse(BaseModel):
     run_id: int
     generated_code: str
