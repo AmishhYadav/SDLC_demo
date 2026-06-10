@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import {
   Zap, Code2, Shield, FileText, CheckCircle2,
   XCircle, Clock, GitPullRequest, ExternalLink,
-  BookOpen, ChevronRight
+  BookOpen, ChevronRight, AlertTriangle, Info
 } from 'lucide-react'
 import './index.css'
 
@@ -19,6 +19,8 @@ export default function App() {
   const [runs, setRuns] = useState([])
   const [loading, setLoading] = useState(false)
   const [loadingAction, setLoadingAction] = useState('')
+  const [securityScore, setSecurityScore] = useState(null)
+  const [securityFindings, setSecurityFindings] = useState([])
 
   const fetchStories = useCallback(async () => {
     const res = await fetch(`${API_BASE}/stories/`)
@@ -50,6 +52,8 @@ export default function App() {
     setLoadingAction('Generating code with AI...')
     setGeneratedCode(null)
     setApprovalResult(null)
+    setSecurityScore(null)
+    setSecurityFindings([])
 
     try {
       const res = await fetch(`${API_BASE}/generate/`, {
@@ -65,6 +69,8 @@ export default function App() {
       setGeneratedCode(data.generated_code)
       setFilePath(data.file_path)
       setRunId(data.run_id)
+      setSecurityScore(data.security_score)
+      setSecurityFindings(data.security_findings || [])
       fetchMetrics()
       fetchRuns()
     } catch (err) {
@@ -219,6 +225,12 @@ export default function App() {
               </button>
               {generatedCode && !approvalResult && (
                 <>
+                  {securityFindings.some(f => f.severity === 'high') && (
+                    <div className="soft-block-warning">
+                      <AlertTriangle size={16} />
+                      <span>High-severity issues detected — review findings before approving.</span>
+                    </div>
+                  )}
                   <button
                     className="btn btn--success"
                     onClick={() => handleApproval('approve')}
@@ -254,6 +266,11 @@ export default function App() {
                 <div className="code-viewer__file-path">{filePath}</div>
                 <pre className="code-viewer__content">{generatedCode}</pre>
               </div>
+            )}
+
+            {/* Security Review Panel */}
+            {generatedCode && !loading && securityFindings.length > 0 && (
+              <SecurityPanel score={securityScore} findings={securityFindings} />
             )}
 
             {/* Approval Result */}
@@ -351,6 +368,67 @@ function MetricCard({ icon, iconColor, value, label }) {
       </div>
       <div className="metric-card__value">{value}</div>
       <div className="metric-card__label">{label}</div>
+    </div>
+  )
+}
+
+const SEVERITY_CONFIG = {
+  high:   { icon: AlertTriangle, color: 'var(--color-danger)',  bg: 'rgba(239, 68, 68, 0.08)' },
+  medium: { icon: Shield,        color: 'var(--color-warning)', bg: 'rgba(245, 158, 11, 0.08)' },
+  low:    { icon: Info,           color: 'var(--color-info)',    bg: 'rgba(59, 130, 246, 0.08)' },
+}
+
+function SecurityPanel({ score, findings }) {
+  const highCount = findings.filter(f => f.severity === 'high').length
+  const mediumCount = findings.filter(f => f.severity === 'medium').length
+  const lowCount = findings.filter(f => f.severity === 'low').length
+
+  return (
+    <div className="security-panel">
+      <div className="security-panel__header">
+        <div className="security-panel__title">
+          <Shield size={18} />
+          Security Review
+        </div>
+        <div className="security-panel__score">
+          <span className="security-panel__score-value">{score?.toFixed(1) ?? '—'}</span>
+          <span className="security-panel__score-label">/ 10</span>
+        </div>
+      </div>
+
+      <div className="security-panel__summary">
+        {highCount > 0 && <span className="security-badge security-badge--high">{highCount} High</span>}
+        {mediumCount > 0 && <span className="security-badge security-badge--medium">{mediumCount} Medium</span>}
+        {lowCount > 0 && <span className="security-badge security-badge--low">{lowCount} Low</span>}
+      </div>
+
+      <div className="security-panel__findings">
+        {findings.map((finding, i) => {
+          const config = SEVERITY_CONFIG[finding.severity] || SEVERITY_CONFIG.low
+          const Icon = config.icon
+          return (
+            <div
+              key={i}
+              className="security-finding"
+              style={{ borderLeftColor: config.color, background: config.bg }}
+            >
+              <div className="security-finding__header">
+                <Icon size={14} style={{ color: config.color, flexShrink: 0 }} />
+                <span className="security-finding__type">{finding.type.replace('_', ' ')}</span>
+                {finding.line && (
+                  <span className="security-finding__line">Line {finding.line}</span>
+                )}
+              </div>
+              <div className="security-finding__message">{finding.message}</div>
+              {finding.remediation && (
+                <div className="security-finding__remediation">
+                  <strong>Fix:</strong> {finding.remediation}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
